@@ -282,7 +282,7 @@ Pending ──[owner approve]──▶ Approved ──[owner borrow]──▶ Bo
     }
   }
   ```
-* **Calculation:** Metrics use completed borrowing requests and owner-verified reusable quantities. The period is based on actual return date, then legacy return/expected-return dates, then verification/update timestamp. Reused weight counts all verified reusable units with a recorded unit-weight estimate; estimated expenditure counts only requests where the borrower confirmed purchase intent. Request-time item estimates are preferred, with the current resource estimate used for older records without a snapshot. Missing estimates contribute zero rather than fixture values.
+* **Calculation:** Metrics use completed borrowing requests and owner-verified reusable quantities. The period is based on actual return date, then legacy return/expected-return dates, then verification/update timestamp. `monthlyTrend` contains each selected month once in chronological order. Reused weight counts all verified reusable units with a recorded unit-weight estimate; estimated expenditure counts only requests where the borrower confirmed purchase intent. Request-time item estimates are preferred, with the current resource estimate used for older records without a snapshot. Missing estimates contribute zero rather than fixture values.
 
 ---
 

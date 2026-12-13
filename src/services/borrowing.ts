@@ -165,6 +165,23 @@ export interface BorrowSubmission {
   status: string;
 }
 
+export function getRequesterClubId(request: {
+  requesterClubId?: unknown;
+  borrowerClubId?: unknown;
+}): string | undefined {
+  for (const value of [request.requesterClubId, request.borrowerClubId]) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return undefined;
+}
+
+export function getBorrowingPartnerLabel(
+  club: Pick<Club, 'name' | 'acronym'> | undefined,
+  clubId?: string | null
+): string {
+  return club?.acronym || club?.name || clubId?.trim() || 'Unknown club';
+}
+
 export function parseBorrowResponse(data: unknown): BorrowSubmission {
   if (!data || typeof data !== 'object') {
     throw new ApiError(502, 'INVALID_RESPONSE', 'The server returned an invalid borrowing request response.');

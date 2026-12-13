@@ -18,6 +18,7 @@ import { RequestRow } from '../../components/RequestRow';
 import { ResourceImage } from '../../components/ResourceImage';
 import { EmptyState, InlineAlert, LoadingSkeleton } from '../../components/StateBlocks';
 import { StatusBadge } from '../../components/StatusBadge';
+import { getBorrowingPartnerLabel } from '../../services/borrowing';
 import {
   getOverdueDays,
   getResourceAvailability,
@@ -73,6 +74,9 @@ export const MyClubPage: React.FC = () => {
 
   // P0 (BUG-005): Resolve strictly from cached/fetched GET /api/clubs/:clubId — never fall back to a fixture club
   const club = currentUser?.clubId ? getClubById(currentUser.clubId) : undefined;
+  const getClubLabel = (clubId?: string | null) => {
+    return getBorrowingPartnerLabel(getClubById(clubId), clubId);
+  };
   const isOwnRep =
     currentUser?.role === 'club_rep' && Boolean(club) && currentUser.clubId === club?.id;
 
@@ -187,7 +191,7 @@ export const MyClubPage: React.FC = () => {
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   useEffect(() => {
-    if (club) {
+    if (club && !profileEditing) {
       setNewResLocation(club.storageLocation);
       setProfName(club.name);
       setProfDesc(club.description);
@@ -197,7 +201,7 @@ export const MyClubPage: React.FC = () => {
       setProfLogoUrl(club.logoUrl || '');
       setProfLogoFile(null);
     }
-  }, [club]);
+  }, [club, profileEditing]);
 
   const myResources = useMemo(
     () => resources.filter((r) => r.clubId === club?.id && !r.archived),
@@ -847,7 +851,7 @@ export const MyClubPage: React.FC = () => {
                 <div className="divide-y divide-[#EFECE3]">
                   {displayedDirectionalRequests.map((req) => {
                     const isOwner = req.ownerClubId === club.id;
-                    const partner = getClubById(
+                    const partnerLabel = getClubLabel(
                       isOwner ? req.borrowerClubId : req.ownerClubId
                     );
                     const res = getResourceById(req.resourceId);
@@ -859,7 +863,7 @@ export const MyClubPage: React.FC = () => {
                       <RequestRow
                         key={req.id}
                         request={req}
-                        title={`${partner?.acronym} · ${req.requestedQuantity} ${
+                        title={`${partnerLabel} · ${req.requestedQuantity} ${
                           res?.name || 'resource'
                         }`}
                         subtitle={`${req.eventName} · ${req.pickupDate} → ${req.expectedReturnDate}`}
@@ -982,7 +986,7 @@ export const MyClubPage: React.FC = () => {
                   </h2>
                   {activeReturnItem ? (
                     <p className="text-sm font-semibold text-[#1F3626] mt-0.5 tabular-nums">
-                      {getClubById(activeReturnItem.borrowerClubId)?.acronym} –{' '}
+                      {getClubLabel(activeReturnItem.borrowerClubId)} –{' '}
                       {activeReturnItem.requestedQuantity}{' '}
                       {getResourceById(
                         activeReturnItem.resourceId
@@ -1008,7 +1012,6 @@ export const MyClubPage: React.FC = () => {
                     {returnsToVerify.map((item, idx) => {
                       const isSelected = item.id === activeReturnItem?.id;
                       const res = getResourceById(item.resourceId);
-                      const borrowerClub = getClubById(item.borrowerClubId);
                       return (
                         <button
                           key={item.id}
@@ -1020,7 +1023,7 @@ export const MyClubPage: React.FC = () => {
                               : 'bg-white hover:bg-[#F4F8F3] text-[#1F3626] border border-[#C9DBC4]'
                           }`}
                         >
-                          #{idx + 1} {borrowerClub?.acronym}: {res?.name || 'Resource'} ({item.requestedQuantity})
+                          #{idx + 1} {getClubLabel(item.borrowerClubId)}: {res?.name || 'Resource'} ({item.requestedQuantity})
                         </button>
                       );
                     })}
@@ -1132,7 +1135,7 @@ export const MyClubPage: React.FC = () => {
                       {activeBorrowingLending.map((req) => {
                         const res = getResourceById(req.resourceId);
                         const isOwner = req.ownerClubId === club.id;
-                        const partner = getClubById(
+                        const partnerLabel = getClubLabel(
                           isOwner ? req.borrowerClubId : req.ownerClubId
                         );
                         const overdue = isRequestOverdue(req);
@@ -1147,8 +1150,8 @@ export const MyClubPage: React.FC = () => {
                               </p>
                               <p className="text-xs text-[#6B766E]">
                                 {isOwner
-                                  ? `Lending to ${partner?.acronym}`
-                                  : `Borrowing from ${partner?.acronym}`}
+                                  ? `Lending to ${partnerLabel}`
+                                  : `Borrowing from ${partnerLabel}`}
                                 {req.returnedDate
                                   ? ` · Returned ${req.returnedDate}`
                                   : ''}
@@ -1571,11 +1574,11 @@ export const MyClubPage: React.FC = () => {
       {/* Modal 1: Complete Add a Resource Form + Save-Success State */}
       {addOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-black/45 flex items-start justify-center p-4 overflow-y-auto overscroll-contain"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-lg bg-white rounded-3xl border border-[#E5E2D9] p-6 sm:p-7 relative shadow-xl my-8">
+          <div className="w-full max-w-lg max-h-[calc(100vh-2rem)] overflow-y-auto overscroll-contain bg-white rounded-3xl border border-[#E5E2D9] p-6 sm:p-7 relative shadow-xl my-0 sm:my-4">
             <button
               type="button"
               onClick={() => {
@@ -1885,7 +1888,7 @@ export const MyClubPage: React.FC = () => {
                 filteredHistory.map((req) => {
                   const res = getResourceById(req.resourceId);
                   const isOwner = req.ownerClubId === club.id;
-                  const partner = getClubById(
+                  const partnerLabel = getClubLabel(
                     isOwner ? req.borrowerClubId : req.ownerClubId
                   );
                   return (
@@ -1896,7 +1899,7 @@ export const MyClubPage: React.FC = () => {
                       <div>
                         <p className="text-xs font-bold text-[#1F3626] tabular-nums">
                           {isOwner ? 'Lent to' : 'Borrowed from'}{' '}
-                          {partner?.acronym} · {req.requestedQuantity}{' '}
+                          {partnerLabel} · {req.requestedQuantity}{' '}
                           {res?.name || 'Resource'}
                         </p>
                         <p className="text-[11px] text-[#6B766E] font-mono tabular-nums mt-0.5">
@@ -2106,11 +2109,11 @@ export const MyClubPage: React.FC = () => {
       {/* Modal: Edit Resource Details Form */}
       {editResourceModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-black/45 flex items-start justify-center p-4 overflow-y-auto overscroll-contain"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-lg bg-white rounded-3xl border border-[#E5E2D9] p-6 sm:p-7 relative shadow-xl my-8">
+          <div className="w-full max-w-lg max-h-[calc(100vh-2rem)] overflow-y-auto overscroll-contain bg-white rounded-3xl border border-[#E5E2D9] p-6 sm:p-7 relative shadow-xl my-0 sm:my-4">
             <button
               type="button"
               onClick={() => setEditResourceModal(null)}

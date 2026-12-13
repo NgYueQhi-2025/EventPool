@@ -175,3 +175,18 @@ test('custom inclusive month range filters metrics and monthly trend', () => {
   assert.equal(result.monthlyTrend[0].units, 4);
   assert.equal(result.monthlyTrend[1].units, 3);
 });
+
+test('custom month range returns monthly trend in chronological order', () => {
+  const result = calculateSustainabilityMetrics({
+    requests,
+    resources,
+    clubId: 'club-owner',
+    startMonth: '06',
+    endMonth: '12',
+  });
+
+  assert.deepEqual(
+    result.monthlyTrend.map(({ month }) => month),
+    ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  );
+});

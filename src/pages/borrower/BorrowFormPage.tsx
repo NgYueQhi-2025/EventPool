@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CalendarPlus, CheckCircle2, MapPin, Plus, ShieldCheck, Users, X } from 'lucide-react';
 import { Card } from '../../components/Card';
 import { FormField, fieldInputClass } from '../../components/FormField';
@@ -74,6 +74,7 @@ export const BorrowFormPage: React.FC = () => {
 
   const [fieldErrors, setFieldErrors] = useState<BorrowFormErrors & Record<string, string | undefined>>({});
   const [formError, setFormError] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState<BorrowSubmission | null>(null);
 
@@ -234,8 +235,14 @@ export const BorrowFormPage: React.FC = () => {
     };
     const errors = validateBorrowForm(values, resource.availableUnits, todayISO());
     setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) {
+    const firstErrorField = Object.keys(errors)[0];
+    if (firstErrorField) {
       setFormError('Please fix the highlighted fields before submitting.');
+      const firstInvalidControl = formRef.current?.querySelector<HTMLElement>(
+        `[data-borrow-field="${firstErrorField}"]`
+      );
+      firstInvalidControl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      firstInvalidControl?.focus({ preventScroll: true });
       return;
     }
 
@@ -274,6 +281,7 @@ export const BorrowFormPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Form Card */}
         <form
+          ref={formRef}
           onSubmit={handleSubmit}
           noValidate
           className="lg:col-span-8 bg-white rounded-3xl border border-[#E5E2D9] p-6 sm:p-8 space-y-5"
@@ -316,6 +324,7 @@ export const BorrowFormPage: React.FC = () => {
             </div>
 
             <select
+              data-borrow-field="eventId"
               value={selectedEventId}
               onChange={(e) => handleSelectExistingEvent(e.target.value)}
               disabled={eventsStatus === 'loading'}
@@ -376,6 +385,7 @@ export const BorrowFormPage: React.FC = () => {
                 Requested quantity *
               </label>
               <input
+                data-borrow-field="quantity"
                 type="number"
                 min={1}
                 max={Math.max(1, resource.availableUnits)}
@@ -384,6 +394,7 @@ export const BorrowFormPage: React.FC = () => {
                   setQuantity(e.target.value === '' ? Number.NaN : Number(e.target.value));
                   clearError('quantity');
                 }}
+                aria-invalid={fieldErrors.quantity ? true : undefined}
                 className={`w-full h-11 px-3.5 rounded-xl border text-sm font-semibold text-[#1F3626] tabular-nums focus:outline-none ${
                   fieldErrors.quantity
                     ? 'border-[#8C2220] bg-[#FDF2F2]/40'
@@ -408,12 +419,14 @@ export const BorrowFormPage: React.FC = () => {
               Purpose of borrowing *
             </label>
             <textarea
+              data-borrow-field="purpose"
               rows={3}
               value={purpose}
               onChange={(e) => {
                 setPurpose(e.target.value);
                 clearError('purpose');
               }}
+              aria-invalid={fieldErrors.purpose ? true : undefined}
               placeholder="Explain how this equipment will be used and handled during your event..."
               className={`w-full p-3.5 rounded-xl border text-sm text-[#1F3626] focus:outline-none ${
                 fieldErrors.purpose
@@ -430,13 +443,16 @@ export const BorrowFormPage: React.FC = () => {
 
           {/* Required "Would your club otherwise purchase this item?" Yes/No control */}
           <div
+            role="group"
+            aria-labelledby="purchase-intent-label"
+            aria-describedby={fieldErrors.purchase ? 'purchase-intent-error' : undefined}
             className={`p-4 rounded-2xl border ${
               fieldErrors.purchase
                 ? 'border-[#8C2220] bg-[#FDF2F2]/40'
                 : 'border-[#EFECE3] bg-[#FAF8F2]'
             }`}
           >
-            <p className="text-xs font-semibold text-[#1F3626]">
+            <p id="purchase-intent-label" className="text-xs font-semibold text-[#1F3626]">
               Would your club otherwise purchase this item? *
             </p>
             <p className="text-[11px] text-[#6B766E] mt-0.5">
@@ -444,6 +460,7 @@ export const BorrowFormPage: React.FC = () => {
             </p>
             <div className="flex items-center gap-3 mt-3">
               <button
+                data-borrow-field="purchase"
                 type="button"
                 onClick={() => {
                   setWouldOtherwisePurchase(true);
@@ -473,7 +490,7 @@ export const BorrowFormPage: React.FC = () => {
               </button>
             </div>
             {fieldErrors.purchase && (
-              <p className="text-[11px] font-medium text-[#8C2220] mt-2">
+              <p id="purchase-intent-error" className="text-[11px] font-medium text-[#8C2220] mt-2">
                 {fieldErrors.purchase}
               </p>
             )}
@@ -485,6 +502,7 @@ export const BorrowFormPage: React.FC = () => {
                 Pickup date *
               </label>
               <input
+                data-borrow-field="pickupDate"
                 type="date"
                 min={todayISO()}
                 value={pickupDate}
@@ -492,6 +510,7 @@ export const BorrowFormPage: React.FC = () => {
                   setPickupDate(e.target.value);
                   clearError('pickupDate');
                 }}
+                aria-invalid={fieldErrors.pickupDate ? true : undefined}
                 className={`w-full h-11 px-3.5 rounded-xl border text-sm font-mono text-[#1F3626] tabular-nums focus:outline-none ${
                   fieldErrors.pickupDate
                     ? 'border-[#8C2220] bg-[#FDF2F2]/40'
@@ -514,6 +533,7 @@ export const BorrowFormPage: React.FC = () => {
                 Expected return date *
               </label>
               <input
+                data-borrow-field="expectedReturnDate"
                 type="date"
                 min={pickupDate || todayISO()}
                 value={expectedReturnDate}
@@ -521,6 +541,7 @@ export const BorrowFormPage: React.FC = () => {
                   setExpectedReturnDate(e.target.value);
                   clearError('expectedReturnDate');
                 }}
+                aria-invalid={fieldErrors.expectedReturnDate ? true : undefined}
                 className={`w-full h-11 px-3.5 rounded-xl border text-sm font-mono text-[#1F3626] tabular-nums focus:outline-none ${
                   fieldErrors.expectedReturnDate
                     ? 'border-[#8C2220] bg-[#FDF2F2]/40'

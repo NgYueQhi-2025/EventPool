@@ -48,7 +48,7 @@
 | ID | Check | Result | Retest evidence |
 | --- | --- | --- | --- |
 | CLUB-01 | My Club resolves the signed-in club | **Partial** | The existing restored `club-pekom` session opened My Club and showed the expected club inventory. A fresh credential sign-in was not performed. |
-| CLUB-02 | Incoming request counterparties resolve | **Fail** | Two incoming request rows displayed `undefined` instead of the requester name. See BUG-013. |
+| CLUB-02 | Incoming request counterparties resolve | **Partial** | Code fix and frontend regression tests now cover canonical and legacy requester-ID fields; unknown references display their stored identifier instead of `undefined`. Authenticated staging UI retest and an audit of orphaned Firestore references remain pending. See BUG-013. |
 | DATA-01 | Live sustainability metrics agree with the API | **Pass** | Regression retest: API and Sustainability page both showed 2 cycles, 12 reused units, RM 900 estimated expenditure, and 19 kg for the current data. Weight counts all verified reusable units. See BUG-002. |
 | DATA-02 | Full Firestore data quality | **Partial** | Public endpoints returned 3 clubs and 6 resources without visible test-prefixed resources. A full collection/archived-document audit was not run. |
 
@@ -56,7 +56,7 @@
 
 | ID | Check | Result | Retest evidence |
 | --- | --- | --- | --- |
-| FORM-01 | Empty borrow-form submission gives validation feedback | **Partial** | Demo form showed the form-level alert and field errors. The alert remained above the viewport (measured top position: -934 px) and focus stayed on Submit. See BUG-008. |
+| FORM-01 | Empty borrow-form submission gives validation feedback | **Pass** | Local Demo retest: submission scrolled to and focused the first invalid control (Club event); the form-level alert was visible in the viewport. No request was submitted. See BUG-008. |
 | FLOW-01 | Create a borrowing request and verify it persists after refresh | **Blocked** | This writes to Firestore; no disposable Firebase project was confirmed. |
 | FLOW-02 | Approve/reject/cancel requests and check inventory changes | **Blocked** | Requires authenticated write tests against disposable data. |
 | FLOW-03 | Mark borrowed, report return, verify reusable/damaged/missing counts | **Blocked** | Requires authenticated lifecycle writes and post-write Firestore checks. |
@@ -75,9 +75,9 @@
 
 ## Remaining acceptance gates
 
-1. Resolve the two incoming-request counterparty names and audit stored club references.
-2. Focus or scroll to the first invalid field (or place the alert near Submit).
-3. Confirm a disposable Firebase project, then run authenticated lifecycle, inventory, rollback, and concurrency tests.
-4. Re-run fresh login/role checks and mobile layout review.
+1. Retest incoming-request names with an authenticated staging account and audit/repair any stored club references that do not match a current club ID or acronym.
+2. Confirm a disposable Firebase project, then run authenticated lifecycle, inventory, rollback, and concurrency tests.
+3. Re-run fresh login/role checks and mobile layout review.
+4. Run actual participant UAT on the updated build and record evidence/sign-off.
 
 Defect details and implementation status are tracked in [`BUGS.md`](BUGS.md). These results supersede the November 2026 checklist results; older screenshots remain historical evidence only.

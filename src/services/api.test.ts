@@ -12,6 +12,7 @@ Object.defineProperty(globalThis, 'localStorage', {
 });
 
 const { api, clearAuthToken, setAuthToken } = await import('./api');
+const { getBorrowingPartnerLabel, getRequesterClubId } = await import('./borrowing');
 const { mapApiClub } = await import('./resources');
 
 test('API client uses the current token after switching accounts and signing out', () => {
@@ -46,4 +47,28 @@ test('API club mapping preserves editable profile details returned by the backen
   assert.equal(club.representativeName, 'Ali');
   assert.equal(club.representativeEmail, 'ali@example.edu');
   assert.equal(club.logoUrl, 'https://example.edu/logo.png');
+});
+
+test('borrowing request mapping accepts canonical and legacy requester club IDs', () => {
+  assert.equal(
+    getRequesterClubId({
+      requesterClubId: ' club-current ',
+      borrowerClubId: 'club-legacy',
+    }),
+    'club-current'
+  );
+  assert.equal(
+    getRequesterClubId({ borrowerClubId: ' club-legacy ' }),
+    'club-legacy'
+  );
+  assert.equal(getRequesterClubId({ requesterClubId: ' ' }), undefined);
+});
+
+test('borrowing partner labels never render an undefined club name', () => {
+  assert.equal(
+    getBorrowingPartnerLabel({ name: 'Robotics Engineering Community', acronym: 'REC' }, 'club-rec'),
+    'REC'
+  );
+  assert.equal(getBorrowingPartnerLabel(undefined, 'legacy-club-ref'), 'legacy-club-ref');
+  assert.equal(getBorrowingPartnerLabel(undefined), 'Unknown club');
 });

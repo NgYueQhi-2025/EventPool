@@ -66,9 +66,13 @@ export function calculateSustainabilityMetrics({
     validMonth(endMonth) &&
     Number(startMonth) <= Number(endMonth);
   const months = hasValidRange
-    ? Object.keys(MONTH_LABELS).filter(
-        (month) => Number(month) >= Number(startMonth) && Number(month) <= Number(endMonth)
-      )
+    ? Object.keys(MONTH_LABELS)
+        .sort((a, b) => Number(a) - Number(b))
+        .filter(
+          (month) =>
+            Number(month) >= Number(startMonth) &&
+            Number(month) <= Number(endMonth)
+        )
     : PERIOD_MONTHS[period] || PERIOD_MONTHS.jun_dec;
   const resourceById = new Map(
     resources.map((resource) => [

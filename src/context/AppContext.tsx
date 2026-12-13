@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../services/api';
 import {
+  getRequesterClubId,
   submitBorrowingRequest,
   todayISO,
   type BorrowRequestPayload,
@@ -318,6 +319,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   stateRef.current = state;
   const dataModeRef = useRef(dataMode);
   dataModeRef.current = dataMode;
+  const refreshInFlightRef = useRef<Promise<boolean> | null>(null);
   const [currentView, setCurrentView] = useState<AppView>('home');
   const [selectedClubId, setSelectedClubId] = useState<string | null>(null);
   const [selectedResourceId, setSelectedResourceId] = useState<string | null>(null);
@@ -357,115 +359,128 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Live snapshots replace all server-owned collections, including empty responses.
   const refreshBackendData = useCallback(async () => {
     if (dataMode === 'demo') return true;
-    try {
-      const health = await api.health();
-      if (dataModeRef.current !== 'live') return false;
-      if (!health.success) {
-        setLiveDataAvailable(false);
-        return false;
-      }
+    if (refreshInFlightRef.current) return refreshInFlightRef.current;
 
-      const [clubsRes, liveResources] = await Promise.all([
-        api.clubs.getAll(),
-        fetchAllResources(),
-      ]);
-      if (dataModeRef.current !== 'live') return false;
+    const refresh = (async () => {
+      try {
+        const health = await api.health();
+        if (dataModeRef.current !== 'live') return false;
+        if (!health.success) {
+          setLiveDataAvailable(false);
+          return false;
+        }
 
-      if (!clubsRes.success || !Array.isArray(clubsRes.data)) {
-        setLiveDataAvailable(false);
-        return false;
-      }
-
-      const liveClubs = clubsRes.data.map(mapApiClub);
-      let liveEvents: ClubEvent[] = [];
-      let liveRequests: BorrowRequest[] = [];
-
-      if (currentUserRef.current) {
-        const [eventsRes, borrowingRes] = await Promise.all([
-          api.events.getAll(),
-          api.borrowing.getAll({ limit: 100 }),
+        const [clubsRes, liveResources] = await Promise.all([
+          api.clubs.getAll(),
+          fetchAllResources(),
         ]);
-        if (
-          !eventsRes.success ||
-          !Array.isArray(eventsRes.data) ||
-          !borrowingRes.success
-        ) {
+        if (dataModeRef.current !== 'live') return false;
+
+        if (!clubsRes.success || !Array.isArray(clubsRes.data)) {
           setLiveDataAvailable(false);
           return false;
         }
 
-        liveEvents = eventsRes.data.map((event: any) => ({
-          id: event.eventId,
-          clubId: event.clubId,
-          name: event.eventName,
-          date: event.eventDate,
-          purpose: event.purpose,
-          description: event.description,
-          createdAt: event.createdAt,
-        }));
-        const borrowingData = borrowingRes.data as any;
-        const liveRequestsRaw =
-          borrowingData?.requests ?? borrowingData?.items ?? borrowingData;
-        if (!Array.isArray(liveRequestsRaw)) {
-          setLiveDataAvailable(false);
-          return false;
+        const liveClubs = clubsRes.data.map(mapApiClub);
+        let liveEvents: ClubEvent[] = [];
+        let liveRequests: BorrowRequest[] = [];
+
+        if (currentUserRef.current) {
+          const [eventsRes, borrowingRes] = await Promise.all([
+            api.events.getAll(),
+            api.borrowing.getAll({ limit: 100 }),
+          ]);
+          if (
+            !eventsRes.success ||
+            !Array.isArray(eventsRes.data) ||
+            !borrowingRes.success
+          ) {
+            setLiveDataAvailable(false);
+            return false;
+          }
+
+          liveEvents = eventsRes.data.map((event: any) => ({
+            id: event.eventId,
+            clubId: event.clubId,
+            name: event.eventName,
+            date: event.eventDate,
+            purpose: event.purpose,
+            description: event.description,
+            createdAt: event.createdAt,
+          }));
+          const borrowingData = borrowingRes.data as any;
+          const liveRequestsRaw =
+            borrowingData?.requests ?? borrowingData?.items ?? borrowingData;
+          if (!Array.isArray(liveRequestsRaw)) {
+            setLiveDataAvailable(false);
+            return false;
+          }
+
+          liveRequests = liveRequestsRaw.map((request: any) => {
+            const event = liveEvents.find((item) => item.id === request.eventId);
+            return {
+              id: request.requestId || request.id,
+              resourceId: request.resourceId,
+              ownerClubId: request.ownerClubId,
+              borrowerClubId: getRequesterClubId(request) || '',
+              eventId: request.eventId,
+              eventName: event?.name || request.eventName || 'Club Event',
+              requestedQuantity: request.quantity ?? request.requestedQuantity ?? 1,
+              purpose: request.purpose || '',
+              wouldOtherwisePurchase: Boolean(
+                request.wouldHavePurchased ?? request.wouldOtherwisePurchase
+              ),
+              remarks: request.remarks || '',
+              pickupDate: request.pickupDate,
+              expectedReturnDate: request.expectedReturnDate,
+              status: request.status,
+              createdAt: request.createdAt,
+              updatedAt: request.updatedAt || request.createdAt,
+              returnedDate: request.actualReturnDate || request.returnedDate,
+              cancellationReason: request.cancellationReason,
+              cancelledAt: request.cancelledAt,
+              cancelledByClubId: request.cancelledByClubId,
+              cancelledByUid: request.cancelledByUid,
+              cancelledByEmail: request.cancelledByEmail,
+              cancelledByRole: request.cancelledByRole,
+              verification:
+                request.usableQuantity !== undefined || request.verification
+                  ? {
+                      reusable: request.usableQuantity ?? request.verification?.reusable ?? 0,
+                      damaged: request.damagedQuantity ?? request.verification?.damaged ?? 0,
+                      missing: request.missingQuantity ?? request.verification?.missing ?? 0,
+                      verifiedAt: request.updatedAt || request.createdAt || '',
+                    }
+                  : undefined,
+              rejectionReason: request.rejectionRemarks || request.rejectionReason,
+            };
+          });
         }
 
-        liveRequests = liveRequestsRaw.map((request: any) => {
-          const event = liveEvents.find((item) => item.id === request.eventId);
-          return {
-            id: request.requestId || request.id,
-            resourceId: request.resourceId,
-            ownerClubId: request.ownerClubId,
-            borrowerClubId: request.requesterClubId,
-            eventId: request.eventId,
-            eventName: event?.name || request.eventName || 'Club Event',
-            requestedQuantity: request.quantity ?? request.requestedQuantity ?? 1,
-            purpose: request.purpose || '',
-            wouldOtherwisePurchase: Boolean(
-              request.wouldHavePurchased ?? request.wouldOtherwisePurchase
-            ),
-            remarks: request.remarks || '',
-            pickupDate: request.pickupDate,
-            expectedReturnDate: request.expectedReturnDate,
-            status: request.status,
-            createdAt: request.createdAt,
-            updatedAt: request.updatedAt || request.createdAt,
-            returnedDate: request.actualReturnDate || request.returnedDate,
-            cancellationReason: request.cancellationReason,
-            cancelledAt: request.cancelledAt,
-            cancelledByClubId: request.cancelledByClubId,
-            cancelledByUid: request.cancelledByUid,
-            cancelledByEmail: request.cancelledByEmail,
-            cancelledByRole: request.cancelledByRole,
-            verification:
-              request.usableQuantity !== undefined || request.verification
-                ? {
-                    reusable: request.usableQuantity ?? request.verification?.reusable ?? 0,
-                    damaged: request.damagedQuantity ?? request.verification?.damaged ?? 0,
-                    missing: request.missingQuantity ?? request.verification?.missing ?? 0,
-                    verifiedAt: request.updatedAt || request.createdAt || '',
-                  }
-                : undefined,
-            rejectionReason: request.rejectionRemarks || request.rejectionReason,
-          };
-        });
+        const liveState = {
+          clubs: liveClubs,
+          resources: liveResources,
+          events: liveEvents,
+          requests: liveRequests,
+        };
+        setState((previous) => replaceLiveCollections(previous, liveState));
+        setRemoteClubs(liveClubs);
+        setRemoteResources(liveResources);
+        setLiveDataAvailable(true);
+        return true;
+      } catch {
+        if (dataModeRef.current === 'live') setLiveDataAvailable(false);
+        return false;
       }
+    })();
 
-      const liveState = {
-        clubs: liveClubs,
-        resources: liveResources,
-        events: liveEvents,
-        requests: liveRequests,
-      };
-      setState((previous) => replaceLiveCollections(previous, liveState));
-      setRemoteClubs(liveClubs);
-      setRemoteResources(liveResources);
-      setLiveDataAvailable(true);
-      return true;
-    } catch {
-      if (dataModeRef.current === 'live') setLiveDataAvailable(false);
-      return false;
+    refreshInFlightRef.current = refresh;
+    try {
+      return await refresh;
+    } finally {
+      if (refreshInFlightRef.current === refresh) {
+        refreshInFlightRef.current = null;
+      }
     }
   }, [dataMode]);
 
@@ -630,6 +645,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       void refreshBackendData();
     }
   }, [dataMode, currentUser, refreshBackendData]);
+
+  useEffect(() => {
+    if (dataMode !== 'live' || !authReady) return;
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshBackendData();
+      }
+    };
+
+    const intervalId = window.setInterval(refreshWhenVisible, 5000);
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [authReady, dataMode, refreshBackendData]);
 
   // Any API call rejected as expired/disabled signs the user out.
   useEffect(() => {
