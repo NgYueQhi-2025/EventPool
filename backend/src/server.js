@@ -58,7 +58,8 @@ app.use('/api/borrowing-requests', borrowingRequestRoutes);
 app.use('/api/club-access-requests', clubAccessRequestRoutes);
 app.get('/api/sustainability', getSustainabilityMetrics);
 
-// Dev / Demo reset endpoint to reset Firestore to initial testing state
+// Dev / Demo reset endpoint to reset Firestore to initial testing state (disabled in production)
+if (process.env.NODE_ENV !== 'production') {
 app.post('/api/dev/reset-demo', async (req, res) => {
   try {
     // 1. Reset Resources to initial quantities
@@ -216,6 +217,7 @@ app.post('/api/dev/reset-demo', async (req, res) => {
     return sendError(res, 'Failed to reset demo data', 'RESET_FAILED', 500);
   }
 });
+}
 
 // 404 handler for unmapped endpoints
 app.use((req, res) => {

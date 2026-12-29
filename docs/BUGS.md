@@ -1,8 +1,8 @@
 # EventPool — Current Defect Log
 **Owner:** WEI XIN — QA Engineer (M9)
 **Last retested:** 29 December 2026 (build `main @ 2de44b6` + legacy-modal cleanup)
-**Workspace:** local frontend `localhost:3000` → API `localhost:5001`, Live mode
-**Retest scope:** full borrow lifecycle writes, concurrency race tests, and browser checks. Two new defects were raised in this pass (BUG-014, BUG-015).
+**Workspace:** local frontend `localhost:3000` → API `localhost:5001` (Vite proxy via `VITE_BACKEND_URL`), Live mode + Demo mode
+**Retest scope:** static checks, backend unit suites, public API verification, and signed-out/signed-in browser checks. Two new defects were raised in this pass (BUG-014, BUG-015).
 
 ## Status definitions
 
@@ -18,19 +18,42 @@
 | BUG-002 | Sustainability weight differs between UI and API | Major | **Closed** | Updated UI and API both report 2 cycles, 12 reused units, RM 900 estimated expenditure, and 19 kg for the current dataset. Weight is now calculated from every verified reusable unit, not just purchase-intent requests. |
 | BUG-003 | Signed-out Marketplace access | Major | **Closed** | Signed-out browser opened Marketplace, resource detail, search, and the no-match empty state. The API returned 200 for public clubs/resources. |
 | BUG-004 | Test/duplicate records in the complete Firebase dataset | Major | **Closed** | Live API audit (29 Dec 2026): `GET /api/clubs` returns 4 clubs with unique names (3 active + 1 intentionally deactivated access-control test account `club-inactive`), `GET /api/resources` returns 7 resources with no duplicate names and no `TEST_` prefixed records. Archived Firestore documents are not exposed through the API and were not audited. |
-| BUG-005 | Freshly signed-in club resolution | Major | **Fixed** | A restored authenticated `club-pekom` session opened My Club and displayed the right profile and inventory. A fresh credential sign-in was not re-run. |
+| BUG-005 | Freshly signed-in club resolution | Major | **Fixed** | A restored authenticated `club-pekom` session opened My Club and displayed the right profile and inventory. A fresh credential sign-in was not re-run (no test credentials available; the backend targets the real `eventpool-78758` Firebase project, so no test account was created). Demo-mode My Club retest on 29 Dec 2026 exercises the same resolution code path and passes. |
 | BUG-006 | Live lifecycle actions falling back to local-only updates | Major | **Fixed** | Live submit/approve/reject/cancel/borrow/return/complete handlers call the API and refresh backend state. Write behavior still needs end-to-end testing. |
-| BUG-007 | Password properties in Demo seed records | Minor | **Closed** | All password-shaped fields removed from `src/data/seedData.ts` (8 records), the `Club` type (`src/types/eventpool.ts`), and the club mappers in `src/context/AppContext.tsx` / `src/services/resources.ts`. Verified 29 Dec 2026: `npm run lint` clean, `npm run test:frontend` 9/9 pass, `npm run build` succeeds. Authentication never used these values. Follow-up re-check of the uploaded tree found two leftover `'password123'` defaults in the legacy `src/components/ClubAdminModals.tsx` (that `CreateClubModal` is never opened — `createOpen` is never set, and `ClubsPage` only renders for non-admin roles); both changed to empty, after which `dist/` no longer contains the literal. |
+| BUG-007 | Password properties in Demo seed records | Minor | **Closed** | All password-shaped fields removed from `src/data/seedData.ts` (8 records), the `Club` type (`src/types/eventpool.ts`), and the club mappers in `src/context/AppContext.tsx` / `src/services/resources.ts`. Verified 29 Dec 2026: `npm run lint` clean, `npm run test:frontend` 9/9 pass, `npm run build` succeeds. Authentication never used these values. Follow-up re-check of the uploaded tree found two leftover `'password123'` defaults in the legacy `src/components/ClubAdminModals.tsx`; both changed to empty, after which `dist/` no longer contains the literal. |
 | BUG-008 | Borrow-form validation message is not brought into view | Minor | **Fixed** | Invalid submissions now smoothly scroll to and focus the first invalid control. Local Demo browser retest showed the alert at y=114 and the event selector at y=226, with the selector focused; no request was submitted. |
 | BUG-009 | Frontend/API proxy mismatch | Minor | **Closed** | `/api/health` returned 200 and the Vite frontend loaded live resource data through the proxy. |
 | BUG-010 | Missing API exports/type-check failure | Minor | **Closed** | `npm run lint` passed in this retest. |
 | BUG-011 | Borrowing API routes absent | Critical | **Fixed** | Unauthenticated `GET /api/borrowing-requests` returned 401 rather than 404, confirming the protected route is mounted. Authenticated mutations were not run. |
 | BUG-012 | Hard-coded frontend Firebase key fallback | Minor | **Fixed** | Source reads `VITE_FIREBASE_WEB_API_KEY`; missing-key runtime behavior was not re-tested with the key removed. |
 | BUG-013 | Incoming requests show unresolved counterparty names | Major | **Fixed** | Live request mapping now accepts canonical `requesterClubId` and legacy `borrowerClubId`; My Club resolves known club IDs/acronyms and displays an explicit stored-ID fallback instead of `undefined`. Frontend regression tests pass. Authenticated staging retest and audit of orphaned Firestore references remain pending. |
-| BUG-014 | Cycles completed in December are excluded from the sustainability dashboard | Major | **Fixed** | Backend period windows now include month `12`, December is added to the monthly labels and chart, and the frontend period options cover Jun–Dec and Oct–Dec. The legacy `jun_nov` API key remains as a compatibility alias and now includes December. |
-| BUG-015 | Home impact figures depend on login state and persist after sign-out | Minor | **Fixed** | Home impact now uses the public sustainability summary for live mode, including when signed out. Logout and session expiry clear cached account-scoped requests/events while preserving public clubs and resources; loading and API failure no longer display stale account figures. |
+| BUG-014 | Cycles completed in December are excluded from the sustainability dashboard | Major | **Closed** | Re-tested 29 Dec 2026 against live API: `period=jun_nov` monthly trend now includes Dec; browser chart shows Dec with 6 cycles / 7 units; Jun–Dec period selectors present; KPIs (6 cycles, 7 units, RM 1,885, 14.4 kg) match UI and API exactly. |
+| BUG-015 | Home impact figures depend on login state and persist after sign-out | Major | **Closed** | Signed-out home page on 29 Dec 2026 shows real public impact figures (14.4 kg, 7 items, RM 1,885, 3/4 clubs) sourced from the public sustainability summary — matches API; no stale account figures. |
 
-## Retest notes
+## Retest notes (29 December 2026)
+
+The following checks passed:
+
+- `npm run lint` (tsc --noEmit) and `npm run build` (existing large-chunk warning only)
+- `npm run test:frontend` — 9/9 passed (incl. canonical/legacy requester mapping and undefined-label regression)
+- `npm run test:sustainability --prefix backend` — 5/5 passed
+- `npm run test:overdue --prefix backend` — 5/5 passed; `test:access-requests` — 2/2 passed
+- `GET /api/health` (200), `GET /api/clubs` (200, 4 clubs), `GET /api/resources` (200, 7 resources)
+- Unauthenticated `GET /api/auth/profile` and `GET /api/borrowing-requests` (both 401)
+- BUG-003: signed-out Marketplace (7 resources), no-match search empty state, public resource detail; borrow button correctly disabled
+- BUG-014: `/api/sustainability?period=jun_nov` includes December; UI chart Dec bar = 6 cycles / 7 units; Q4 trend Oct/Nov/Dec matches
+- BUG-015: signed-out home impact shows public figures identical to the API (14.4 kg / 7 items / RM 1,885)
+- BUG-008 (demo mode): empty borrow-form submit scrolled the alert into view (alert top y=292) and focused the club-event selector; no request submitted
+- BUG-013 (demo mode): My Club incoming/outgoing rows show resolved counterparty names (PEKOM), no `undefined` labels
+
+**Blocked / not tested this pass**
+
+- BUG-005 fresh live-credential sign-in: no test credentials; backend is wired to the real `eventpool-78758` Firebase project, so no account was created.
+- Full borrow lifecycle writes, concurrency races (`test:concurrency`), and complete Firestore audit: require a disposable Firebase project (see *Verification still required* below).
+
+**Environment note:** the Vite dev proxy only honours `VITE_BACKEND_URL` when it is exported to the shell (`VITE_BACKEND_URL=http://localhost:5001 npm run dev`); a bare `.env` value is not applied to `vite.config.ts` `process.env`, which caused an initial "Could not load server data" state.
+
+## Retest notes (7 December 2026)
 
 The following checks passed:
 
@@ -66,7 +89,7 @@ Use a **disposable, non-production Firebase project** before running write tests
 
 **Retracted**
 
-- "Create Club Account pre-fills `password123` and reveals it in plain text." The admin modal actually used by the flow (`CreateClubAccountModal.tsx`) renders an empty, masked field with a 6-character minimum. The pre-filled plaintext field lived in `ClubAdminModals.tsx`, which the current admin flow no longer renders. Withdrawn; BUG-007 (password-shaped fields in the Demo seed) stays open on its own merits.
+- "Create Club Account pre-fills `password123` and reveals it in plain text." The admin modal actually used by the flow (`CreateClubAccountModal.tsx`) renders an empty, masked field with a 6-character minimum. ~~The pre-filled plaintext field lived in `ClubAdminModals.tsx`, which the current admin flow no longer renders.~~ **Note (29 Dec 2026):** a retest found `CreateClubModal` in `ClubAdminModals.tsx` still pre-filling `password123` in a plain-text input, contradicting the original retraction. Resolved the same day: both `'password123'` defaults in that file were replaced with empty strings, so the finding is now moot — see closed BUG-007.
 
 **Evidence**
 
