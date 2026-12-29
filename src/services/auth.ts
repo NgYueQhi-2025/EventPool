@@ -9,6 +9,7 @@ import {
 } from './api';
 
 export type AuthFailureCode =
+  | 'configuration_error'
   | 'invalid_credentials'
   | 'disabled_account'
   | 'too_many_attempts'
@@ -46,6 +47,8 @@ export function validateLoginInput(email: string, password: string): LoginFieldE
 export function describeAuthError(err: unknown): AuthFailure {
   if (err instanceof ApiError) {
     switch (err.code) {
+      case 'FIREBASE_CONFIG_MISSING':
+        return { code: 'configuration_error', message: err.message };
       // Firebase REST codes
       case 'INVALID_LOGIN_CREDENTIALS':
       case 'INVALID_PASSWORD':

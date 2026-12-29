@@ -23,7 +23,7 @@ export async function checkBackendHealth(): Promise<{ ok: boolean; status?: stri
 }
 
 const AUTH_TOKEN_KEY = 'eventpool_jwt_token';
-const FIREBASE_WEB_API_KEY = import.meta.env?.VITE_FIREBASE_WEB_API_KEY || '';
+const FIREBASE_WEB_API_KEY = import.meta.env?.VITE_FIREBASE_WEB_API_KEY?.trim() || '';
 
 export type UnauthorizedReason = 'expired' | 'disabled';
 type UnauthorizedHandler = (reason: UnauthorizedReason) => void;
@@ -138,7 +138,7 @@ export async function loginWithFirebaseAuth(email: string, password: string): Pr
     throw new ApiError(
       0,
       'FIREBASE_CONFIG_MISSING',
-      'Firebase web API key is not configured. Set VITE_FIREBASE_WEB_API_KEY.'
+      'Sign-in is not configured. Please ask the administrator to set the Firebase Web API key.'
     );
   }
 
@@ -173,7 +173,7 @@ export async function sendPasswordResetEmail(email: string): Promise<void> {
     throw new ApiError(
       0,
       'FIREBASE_CONFIG_MISSING',
-      'Firebase web API key is not configured. Set VITE_FIREBASE_WEB_API_KEY.'
+      'Password reset is not configured. Please ask the administrator to set the Firebase Web API key.'
     );
   }
 
