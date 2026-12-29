@@ -28,10 +28,15 @@ function assert(condition, testName, details = '') {
   }
 }
 
+// The Auth emulator exposes the identitytoolkit REST surface locally; production uses Google's endpoint.
+const AUTH_BASE_URL = process.env.FIREBASE_USE_EMULATOR === 'true'
+  ? 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1'
+  : 'https://identitytoolkit.googleapis.com/v1';
+
 // Exchange custom token for real Firebase ID Token via REST API
 async function getIdTokenForUid(uid) {
   const customToken = await auth.createCustomToken(uid);
-  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${API_KEY}`, {
+  const res = await fetch(`${AUTH_BASE_URL}/accounts:signInWithCustomToken?key=${API_KEY}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token: customToken, returnSecureToken: true })
@@ -45,7 +50,7 @@ async function getIdTokenForUid(uid) {
 
 // Sign in with password via REST API
 async function getIdTokenWithPassword(email, password) {
-  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${API_KEY}`, {
+  const res = await fetch(`${AUTH_BASE_URL}/accounts:signInWithPassword?key=${API_KEY}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password, returnSecureToken: true })
